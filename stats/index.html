@@ -26,7 +26,7 @@ button{margin-top:24px;font:600 17px/1 system-ui,sans-serif;color:#fff;backgroun
 <main>
   <h1>Кто заходил на презентацию</h1>
   <div class="big" aria-live="polite"><div><b id="people">…</b><span>человек</span></div><div><b id="opens">…</b><span>открытий</span></div></div>
-  <table><thead><tr><th>День</th><th>С телефона</th><th>С компьютера</th><th>Открытий</th></tr></thead><tbody id="days"></tbody></table>
+  <table><thead><tr><th>День</th><th>Телефон</th><th>Компьютер</th><th>Открытий</th></tr></thead><tbody id="days"></tbody></table>
   <button type="button" onclick="location.reload()">Обновить</button>
   <p id="state"></p>
   <p>Один человек считается по браузеру: зашёл с телефона и с компьютера — будет двое. Имена узнать нельзя. Твои заходы с этого браузера не считаются.</p>
@@ -34,7 +34,7 @@ button{margin-top:24px;font:600 17px/1 system-ui,sans-serif;color:#fff;backgroun
 <script>
 (async () => {
   try { localStorage.setItem('mfs-owner', '1'); } catch {}
-  const API = 'https://abacus.jasoncameron.dev/get/mfs11b-urok/', $ = id => document.getElementById(id), wait = ms => new Promise(r => setTimeout(r, ms));
+  const API = 'https://abacus.jasoncameron.dev/get/mfs11b-neravenstva/', $ = id => document.getElementById(id), wait = ms => new Promise(r => setTimeout(r, ms));
   let failed = false;
   const get = async k => {
     for (let i = 0; i < 3; i++) {

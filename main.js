@@ -281,7 +281,7 @@
     if (location.hostname === 'mfs11b.github.io' && !localStorage.getItem('mfs-owner')) {
       const day = new Date().toLocaleDateString('sv');
       // a whole class may share one school address, and the service allows 30 hits per 10 s: try again a little later if it says "too many"
-      const hit = (k, left = 4) => fetch('https://abacus.jasoncameron.dev/hit/mfs11b-urok/' + k + '-' + day, { credentials: 'omit', referrerPolicy: 'no-referrer' })
+      const hit = (k, left = 4) => fetch('https://abacus.jasoncameron.dev/hit/mfs11b-neravenstva/' + k + '-' + day, { credentials: 'omit', referrerPolicy: 'no-referrer' })
         .then(x => { if (x.status === 429 && left) setTimeout(hit, 8000 + Math.random() * 20000, k, left - 1); }).catch(() => {});
       hit('opens');
       if (!localStorage.getItem('mfs-seen')) { localStorage.setItem('mfs-seen', '1'); hit(matchMedia('(pointer: coarse)').matches ? 'phone' : 'computer'); }
