@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Кто заходил</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#FAF7F0;color:#1B2440;font:400 18px/1.45 system-ui,sans-serif;padding:32px 20px 48px}
+main{max-width:560px;margin:0 auto}
+h1{font-size:30px;line-height:1.15}
+.big{display:flex;gap:40px;margin:26px 0 30px}
+.big b{display:block;font-size:60px;line-height:1;color:#B4432F;font-variant-numeric:tabular-nums}
+.big span{color:#4A5373}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-weight:500;font-size:15px;color:#4A5373;text-align:right;padding:8px 0}
+td{text-align:right;padding:11px 0;border-top:1px solid rgba(27,36,64,.14)}
+th:first-child,td:first-child{text-align:left}
+p{margin-top:24px;font-size:16px;color:#4A5373}
+button{margin-top:24px;font:600 17px/1 system-ui,sans-serif;color:#fff;background:#1B2440;border:0;border-radius:12px;padding:16px 22px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Кто заходил на презентацию</h1>
+  <div class="big" aria-live="polite"><div><b id="people">…</b><span>человек</span></div><div><b id="opens">…</b><span>открытий</span></div></div>
+  <table><thead><tr><th>День</th><th>С телефона</th><th>С компьютера</th><th>Открытий</th></tr></thead><tbody id="days"></tbody></table>
+  <button type="button" onclick="location.reload()">Обновить</button>
+  <p id="state"></p>
+  <p>Один человек считается по браузеру: зашёл с телефона и с компьютера — будет двое. Имена узнать нельзя. Твои заходы с этого браузера не считаются.</p>
+</main>
+<script>
+(async () => {
+  try { localStorage.setItem('mfs-owner', '1'); } catch {}
+  const API = 'https://abacus.jasoncameron.dev/get/mfs11b-urok/', $ = id => document.getElementById(id), wait = ms => new Promise(r => setTimeout(r, ms));
+  let failed = false;
+  const get = async k => {
+    for (let i = 0; i < 3; i++) {
+      try {
+        const r = await fetch(API + k, { cache: 'no-store', credentials: 'omit' });
+        if (r.status === 404) return 0;               // nobody yet
+        if (r.ok) return (await r.json()).value || 0;
+      } catch {}
+      await wait(4000);
+    }
+    failed = true; return 0;
+  };
+  const START = new Date(2026, 11, 16), days = [];
+  for (let d = new Date(); d >= START && days.length < 30; d.setDate(d.getDate() - 1)) days.push(new Date(d));
+  let people = 0, opens = 0;
+  for (const d of days) {
+    const key = d.toLocaleDateString('sv'), [ph, pc, op] = await Promise.all(['phone-', 'computer-', 'opens-'].map(k => get(k + key)));
+    people += ph + pc; opens += op;
+    const tr = document.createElement('tr');
+    [d.toLocaleDateString('ru', { day: 'numeric', month: 'long' }), ph, pc, op].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.append(td); });
+    $('days').append(tr); $('people').textContent = people; $('opens').textContent = opens;
+    if (days.length > 6) await wait(1100);
+  }
+  if (failed) $('state').textContent = 'Часть данных не загрузилась. Обнови страницу через минуту.';
+})();
+</script>
+</body>
+</html>

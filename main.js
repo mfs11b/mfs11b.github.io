@@ -7,8 +7,11 @@
   let cur = 0, openedAt = 0;
 
   /* ---------- fit the 1920×1080 stage to any screen ---------- */
+  // upright phone / tablet: no stage, all slides stacked into an ordinary scrolling page (same query as in style.css)
+  const tall = matchMedia('(orientation: portrait) and (max-width: 1100px)');
   let S = 1;
   function fit() {
+    if (tall.matches) { S = .5; root.style.setProperty('--s', S); sizeCanvases(); drawAll(); return; }
     S = Math.min(innerWidth / 1920, innerHeight / 1080);
     root.style.setProperty('--s', S);
     sizeCanvases();
@@ -27,6 +30,8 @@
   }
   // shrink a formula only if it would not fit its card
   function fitMath() {
+    $$('.ops .katex, .ids .katex').forEach(k => { k.style.fontSize = ''; });
+    if (tall.matches) return fitTall();
     $$('.formula').forEach(el => {
       el.style.removeProperty('--fs');
       const w = el.querySelector('.w'); if (!w) return;
@@ -35,6 +40,22 @@
         const base = parseFloat(getComputedStyle(w.querySelector('.katex')).fontSize);
         el.style.setProperty('--fs', Math.floor(base * room / need) + 'px');
       }
+    });
+  }
+
+  // phone: big formulas shrink to one line; the smaller ones wrap after their signs, and shrink only if one piece is still too wide
+  function fitTall() {
+    const size = el => parseFloat(getComputedStyle(el).fontSize);
+    $$('.formula').forEach(el => {
+      const w = el.querySelector('.w'); if (!w || !w.firstChild) return;
+      el.style.removeProperty('--fs');
+      const cs = getComputedStyle(el), room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), need = w.scrollWidth;
+      if (need > room) el.style.setProperty('--fs', Math.floor(size(w.querySelector('.katex')) * room / need * 10) / 10 + 'px');
+    });
+    $$('.ops .tex, .ids .tex').forEach(el => {
+      const k = el.querySelector('.katex'); if (!k) return;
+      const room = el.parentElement.clientWidth - (el.parentElement.tagName === 'LI' ? 36 : 0), need = Math.max(...$$('.base', el).map(x => x.getBoundingClientRect().width));
+      if (need > room) k.style.fontSize = Math.floor(size(k) * room / need * 10) / 10 + 'px';
     });
   }
 
@@ -57,6 +78,7 @@
     else root.requestFullscreen && root.requestFullscreen().catch(() => {});
   }
   addEventListener('keydown', e => {
+    if (tall.matches) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key;
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'n', 'N'].includes(k)) { e.preventDefault(); next(); }
@@ -65,11 +87,11 @@
     else if (k === 'End') show(slides.length - 1);
     else if (k === 'f' || k === 'F' || k === 'а' || k === 'А') fullscreen();
   });
-  addEventListener('click', e => { if (e.button === 0) next(); });
-  addEventListener('contextmenu', e => { e.preventDefault(); prev(); });
+  addEventListener('click', e => { if (e.button === 0 && !tall.matches) next(); });
+  addEventListener('contextmenu', e => { if (tall.matches) return; e.preventDefault(); prev(); });
   let tx = null;
   addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
-  addEventListener('touchend', e => { if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 50) (dx < 0 ? next : prev)(); tx = null; }, { passive: true });
+  addEventListener('touchend', e => { if (tx == null || tall.matches) return; const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 50) (dx < 0 ? next : prev)(); tx = null; }, { passive: true });
   // the mouse pointer hides itself when it's not moving
   let idle; addEventListener('mousemove', () => { d.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => d.body.classList.add('idle'), 1500); });
 
@@ -77,6 +99,7 @@
   const INK = '#1B2440', INK2 = 'rgba(27,36,64,.55)', RED = '#B4432F', BLUE = '#2F5BD3';
   const cvs = $$('canvas[data-vis]');
   function sizeCanvases() {
+    if (tall.matches) { const q = Math.min(devicePixelRatio || 1, 3); cvs.forEach(c => { c.width = Math.round(c.clientWidth * q); c.height = Math.round(c.width * 440 / 640); c._k = c.width / 640; }); return; }
     const r = Math.min(devicePixelRatio || 1, 2) * S;
     cvs.forEach(c => { c.width = Math.round(c.clientWidth * r); c.height = Math.round(c.clientHeight * r); c._k = r; });
   }
@@ -194,7 +217,14 @@
   }
 
   const DRAW = { box, exp, log, circle };
+  function drawOne(c, age) {
+    const g = c.getContext('2d'), k = c._k || 1, W = c.width / k, H = c.height / k;
+    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
+    DRAW[c.dataset.vis](g, W, H, 0, age, c.dataset.faces);
+  }
+  function drawAll() { cvs.forEach(c => drawOne(c, 1e5)); }   // phone: every picture at once, already finished
   function frame(t) {
+    if (tall.matches) { drawField(t); requestAnimationFrame(frame); return; }
     const s = slides[cur], age = reduce ? 1e5 : t - openedAt;
     $$('canvas[data-vis]', s).forEach(c => {
       const g = c.getContext('2d'), k = c._k || 1, W = c.width / k, H = c.height / k;
@@ -223,13 +253,38 @@
   }
 
   /* ---------- start ---------- */
-  addEventListener('resize', () => { fit(); sizeField(); fitMath(); });
+  let lastW = 0;
+  addEventListener('resize', () => {
+    if (tall.matches && innerWidth === lastW) return;   // the address bar sliding away is not a real resize
+    lastW = innerWidth; fit(); sizeField(); fitMath();
+  });
+  tall.addEventListener('change', e => {
+    if (e.matches) slides[cur].scrollIntoView();
+    else { cur = Math.max(0, slides.findIndex(s => s === near)); slides.forEach(s => s.classList.remove('on')); scrollTo(0, 0); const i = cur; cur = i ? 0 : 1; show(i); }
+  });
+  // phone: remember which slide is being read, so turning the phone opens the same one
+  let near = slides[0];
+  addEventListener('scroll', () => { if (tall.matches) near = slides.filter(s => s.getBoundingClientRect().top < innerHeight / 2).pop() || slides[0]; }, { passive: true });
   fit(); sizeField();
   const start = () => {
     renderMath(); fitMath();
     const h = parseInt(location.hash.slice(1), 10);
     cur = 0; show(h > 0 ? h - 1 : 0);
+    if (tall.matches && cur) slides[cur].scrollIntoView();
+    if (tall.matches) history.replaceState(null, '', location.pathname);
     requestAnimationFrame(frame);
   };
   (d.fonts ? Promise.race([d.fonts.ready, new Promise(r => setTimeout(r, 2500))]) : Promise.resolve()).then(() => { start(); d.fonts && d.fonts.ready.then(fitMath); });
+
+  /* ---------- visit counter (see /stats/): numbers only, nothing about the person; never gets in the way if it's offline ---------- */
+  try {
+    if (location.hostname === 'mfs11b.github.io' && !localStorage.getItem('mfs-owner')) {
+      const day = new Date().toLocaleDateString('sv');
+      // a whole class may share one school address, and the service allows 30 hits per 10 s: try again a little later if it says "too many"
+      const hit = (k, left = 4) => fetch('https://abacus.jasoncameron.dev/hit/mfs11b-urok/' + k + '-' + day, { credentials: 'omit', referrerPolicy: 'no-referrer' })
+        .then(x => { if (x.status === 429 && left) setTimeout(hit, 8000 + Math.random() * 20000, k, left - 1); }).catch(() => {});
+      hit('opens');
+      if (!localStorage.getItem('mfs-seen')) { localStorage.setItem('mfs-seen', '1'); hit(matchMedia('(pointer: coarse)').matches ? 'phone' : 'computer'); }
+    }
+  } catch {}
 })();
